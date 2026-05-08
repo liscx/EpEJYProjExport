@@ -31,7 +31,7 @@ def create_pivot_table(df, project_name):
 
 
 def main():
-    master_file = "汇总表数据透视.xlsx"
+    master_file = "ejyExport.xlsx"
 
     if not os.path.exists(master_file):
         print(f"文件 {master_file} 不存在")

@@ -164,20 +164,26 @@ def main():
 
         print("查找并切换到 iframe...")
         driver.switch_to.default_content()
-        iframes = driver.find_elements(By.TAG_NAME, 'iframe')
-        print(f"  找到 {len(iframes)} 个 iframe")
+
         switched = False
-        for idx, iframe in enumerate(iframes):
-            try:
-                driver.switch_to.frame(iframe)
-                test = driver.find_elements(By.CSS_SELECTOR, 'input#xiangmumc\\$text')
-                if test:
-                    print(f"  已切换到 iframe[{idx}]，找到搜索框")
-                    switched = True
-                    break
-                driver.switch_to.default_content()
-            except Exception:
-                driver.switch_to.default_content()
+        for attempt in range(3):
+            print(f"  第 {attempt+1} 次尝试查找 iframe...")
+            time.sleep(3)
+            iframes = driver.find_elements(By.TAG_NAME, 'iframe')
+            print(f"  找到 {len(iframes)} 个 iframe")
+            for idx, iframe in enumerate(iframes):
+                try:
+                    driver.switch_to.frame(iframe)
+                    test = driver.find_elements(By.CSS_SELECTOR, 'input#xiangmumc\\$text')
+                    if test:
+                        print(f"  已切换到 iframe[{idx}]，找到搜索框")
+                        switched = True
+                        break
+                    driver.switch_to.default_content()
+                except Exception:
+                    driver.switch_to.default_content()
+            if switched:
+                break
 
         if not switched:
             print("  未找到包含搜索框的 iframe，尝试直接定位...")
@@ -185,10 +191,33 @@ def main():
         for i, project_name in enumerate(projects, 1):
             print(f"\n处理第 {i}/{len(projects)} 个项目: {project_name}")
 
+            if i == 1:
+                print("  首次加载，额外等待页面完全就绪...")
+                time.sleep(10)
+                wait_mask_disappear(driver, 30)
+
             print("  等待搜索框加载...")
-            search_box = WebDriverWait(driver, 10).until(
-                EC.presence_of_element_located((By.CSS_SELECTOR, 'input#xiangmumc\\$text'))
-            )
+            try:
+                search_box = WebDriverWait(driver, 30).until(
+                    EC.element_to_be_clickable((By.CSS_SELECTOR, 'input#xiangmumc\\$text'))
+                )
+            except Exception:
+                print("  搜索框未找到，重新切换 iframe...")
+                driver.switch_to.default_content()
+                iframes = driver.find_elements(By.TAG_NAME, 'iframe')
+                for idx, iframe in enumerate(iframes):
+                    try:
+                        driver.switch_to.frame(iframe)
+                        test = driver.find_elements(By.CSS_SELECTOR, 'input#xiangmumc\\$text')
+                        if test:
+                            break
+                        driver.switch_to.default_content()
+                    except Exception:
+                        driver.switch_to.default_content()
+                search_box = WebDriverWait(driver, 30).until(
+                    EC.element_to_be_clickable((By.CSS_SELECTOR, 'input#xiangmumc\\$text'))
+                )
+
             print("  搜索框已找到，输入项目名称...")
             search_box.clear()
             search_box.send_keys(project_name)
@@ -196,19 +225,21 @@ def main():
 
             print("  点击搜索...")
             wait_mask_disappear(driver)
-            search_btn = WebDriverWait(driver, 10).until(
+            search_btn = WebDriverWait(driver, 15).until(
                 EC.element_to_be_clickable((By.CSS_SELECTOR, '.cond-srh-btn-text'))
             )
             try:
                 search_btn.click()
             except Exception:
                 driver.execute_script("arguments[0].click();", search_btn)
-            time.sleep(3)
+            time.sleep(5)
+            wait_mask_disappear(driver, 15)
 
             print("  点击第一条搜索结果进入详情...")
             try:
-                wait_mask_disappear(driver)
-                first_project = WebDriverWait(driver, 10).until(
+                wait_mask_disappear(driver, 15)
+                time.sleep(2)
+                first_project = WebDriverWait(driver, 20).until(
                     EC.element_to_be_clickable((By.CSS_SELECTOR, '.mini-grid-row .mini-tree-nodetext i[onclick*="openXMGL"]'))
                 )
                 main_window = driver.current_window_handle
