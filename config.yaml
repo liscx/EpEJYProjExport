@@ -1,0 +1,6 @@
+date_range:
+  start_date: "2026-01-01"
+  end_date: "2026-04-30"
+
+output:
+  master_file: "汇总表.xlsx"
