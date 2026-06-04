@@ -85,16 +85,22 @@ def get_latest_download(download_dir):
 
 
 def consolidate_to_master(project_name, download_dir, master_file="汇总表.xlsx"):
-    """将导出的数据汇总到总表"""
+    """将导出的数据汇总到总表，返回是否成功"""
     latest_file = get_latest_download(download_dir)
     if not latest_file:
         print(f"  未找到下载的文件")
-        return
+        return False
 
     print(f"  读取下载文件: {latest_file}")
 
     try:
         df = pd.read_excel(latest_file)
+
+        # 检查数据是否为空
+        if df.empty:
+            print(f"  数据为空，跳过汇总")
+            os.remove(latest_file)
+            return False
 
         if os.path.exists(master_file):
             with pd.ExcelWriter(master_file, engine='openpyxl', mode='a', if_sheet_exists='replace') as writer:
@@ -109,9 +115,11 @@ def consolidate_to_master(project_name, download_dir, master_file="汇总表.xls
 
         os.remove(latest_file)
         print(f"  已删除原始下载文件")
+        return True
 
     except Exception as e:
         print(f"  汇总失败: {e}")
+        return False
 
 
 def main():
@@ -126,6 +134,9 @@ def main():
     master_file = config.get('output', {}).get('master_file', '汇总表.xlsx')
     if os.path.exists(master_file):
         os.remove(master_file)
+
+    # 记录数据为空的项目
+    empty_projects = []
 
     print(f"加载了 {len(projects)} 个项目")
     print(f"日期范围: {start_date} ~ {end_date}")
@@ -362,9 +373,12 @@ def main():
                         wait_mask_disappear(driver, 15)
                         print("    导出完成")
 
-                        consolidate_to_master(project_name, download_dir, master_file)
+                        success = consolidate_to_master(project_name, download_dir, master_file)
+                        if not success:
+                            empty_projects.append(project_name)
                     except Exception as e:
                         print(f"    导出失败: {e}")
+                        empty_projects.append(project_name)
 
                 except Exception as e:
                     print(f"  任务操作失败: {e}")
@@ -405,6 +419,15 @@ def main():
         print("\n所有项目处理完成，10秒后关闭浏览器...")
         time.sleep(10)
         driver.quit()
+
+        # 保存数据为空的项目到日志文件
+        if empty_projects:
+            log_file = os.path.join(os.getcwd(), "logs.txt")
+            with open(log_file, 'w', encoding='utf-8') as f:
+                f.write(f"数据为空的项目 ({len(empty_projects)} 个):\n")
+                for project in empty_projects:
+                    f.write(f"- {project}\n")
+            print(f"\n已将 {len(empty_projects)} 个数据为空的项目记录到: {log_file}")
 
         if os.path.exists(master_file):
             wb = openpyxl.load_workbook(master_file)
