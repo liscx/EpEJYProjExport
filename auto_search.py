@@ -37,9 +37,6 @@ def create_chrome_driver(download_dir):
     options.add_argument('--start-maximized')
     options.add_argument('--disable-blink-features=AutomationControlled')
 
-    user_data_dir = os.path.join(os.getcwd(), "chrome_user_data")
-    options.add_argument(f'--user-data-dir={user_data_dir}')
-
     prefs = {
         "download.default_directory": download_dir,
         "download.prompt_for_download": False,
@@ -152,15 +149,7 @@ def main():
         driver.get(url)
         print("页面加载完成")
 
-        user_data_dir = os.path.join(os.getcwd(), "chrome_user_data")
-        if os.path.exists(user_data_dir):
-            print("检测到已保存的登录态，等待页面加载...")
-            time.sleep(5)
-        else:
-            print("首次运行，请扫码登录...")
-            print("登录态将自动保存，下次无需重新登录")
-
-        print("等待登录完成...")
+        print("请扫码登录...")
         WebDriverWait(driver, 120).until(
             EC.presence_of_element_located((By.CSS_SELECTOR, 'li[data-id="00050007"]'))
         )
